@@ -22,13 +22,9 @@ app.post('/chat', async (req, res) => {
         messages: req.body.messages,
       }),
     });
-
     const data = await response.json();
-    console.log('Anthropic response status:', response.status);
-    console.log('Reply preview:', JSON.stringify(data.content?.[0]?.text?.slice(0, 500)));
-    if (data.error) {
-      console.log('Anthropic error:', data.error);
-    }
+    console.log('Anthropic status:', response.status);
+    if (data.error) console.log('Anthropic error:', data.error);
     res.json(data);
   } catch (e) {
     console.log('Server error:', e.message);
