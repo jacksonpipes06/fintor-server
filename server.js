@@ -10,6 +10,190 @@ app.use(express.json());
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
 const resend = new Resend(process.env.RESEND_KEY);
  
+// ── EMAIL HELPERS ──
+function emailShell(content, lang) {
+  return `<!DOCTYPE html>
+<html lang="${lang}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 32px 16px; }
+  .wrapper { max-width: 580px; margin: 0 auto; }
+  .email { background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  .header { background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 60%, #3b82f6 100%); padding: 32px 36px; }
+  .logo-row { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; }
+  .logo-icon { width: 32px; height: 32px; background: rgba(255,255,255,0.15); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { color: #fff; font-size: 17px; font-weight: 700; }
+  .header-title { color: #fff; font-size: 22px; font-weight: 700; line-height: 1.3; }
+  .header-sub { color: rgba(255,255,255,0.75); font-size: 13px; margin-top: 6px; }
+  .body { padding: 32px 36px; }
+  .greeting { font-size: 15px; font-weight: 600; color: #0f172a; margin-bottom: 14px; }
+  .body-text { font-size: 14px; color: #475569; line-height: 1.75; margin-bottom: 16px; }
+  .feature-item { display: flex; gap: 12px; padding: 12px 14px; background: #f8fafc; border-radius: 10px; margin-bottom: 8px; border: 1px solid #e2e8f0; }
+  .feature-emoji { font-size: 18px; flex-shrink: 0; }
+  .feature-text { font-size: 13px; color: #334155; line-height: 1.55; }
+  .feature-text strong { color: #0f172a; display: block; margin-bottom: 2px; }
+  .highlight { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 16px; margin: 20px 0; font-size: 13px; color: #1e40af; line-height: 1.65; }
+  .highlight strong { color: #1e3a8a; }
+  .cta-block { text-align: center; margin: 24px 0 8px; }
+  .cta-btn { display: inline-block; background: linear-gradient(135deg, #2563eb, #3b82f6); color: #fff; font-size: 14px; font-weight: 600; padding: 13px 28px; border-radius: 10px; text-decoration: none; }
+  .cta-sub { font-size: 11px; color: #94a3b8; margin-top: 8px; }
+  .divider { height: 1px; background: #e2e8f0; margin: 22px 0; }
+  .signature { font-size: 13px; color: #64748b; line-height: 1.65; }
+  .signature strong { color: #0f172a; }
+  .footer { background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 36px; text-align: center; }
+  .footer-text { font-size: 11px; color: #94a3b8; line-height: 1.6; }
+  .footer-link { color: #3b82f6; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="email">
+    ${content}
+  </div>
+</div>
+</body>
+</html>`;
+}
+ 
+function welcomeEmailHtml(lang) {
+  const isEs = lang === 'es';
+  const header = `
+    <div class="header">
+      <div class="logo-row">
+        <div class="logo-icon">📈</div>
+        <span class="logo-text">Fintor</span>
+      </div>
+      <div class="header-title">${isEs ? '¡Estás en la lista! 🎉' : "You're on the list! 🎉"}</div>
+      <div class="header-sub">${isEs ? 'Bienvenido al waitlist de Fintor — llegaste temprano.' : 'Welcome to the Fintor waitlist — you\'re in early.'}</div>
+    </div>`;
+ 
+  const body = isEs ? `
+    <div class="body">
+      <p class="greeting">¡Hola!</p>
+      <p class="body-text">Acabas de asegurar tu lugar en el waitlist de Fintor — eso significa que serás una de las primeras personas en tener acceso cuando lancemos.</p>
+      <p class="body-text">Fintor es tu mentor financiero con IA. Aprende sobre ti, te construye un plan financiero personalizado y te guía todos los días — en inglés o español.</p>
+      <div class="highlight">
+        💡 <strong>¿Por qué Fintor?</strong> La mayoría de las apps financieras están hechas para gente que ya sabe lo que hace. Fintor está hecho para todos — incluyendo los 42M+ hispanohablantes en EE.UU. que han sido completamente ignorados por todas las demás apps.
+      </div>
+      <p class="body-text">Te mantendremos al tanto conforme nos acercamos al lanzamiento. Mientras tanto, cuéntaselo a un amigo.</p>
+      <div class="divider"></div>
+      <div class="signature">Hasta pronto,<br><strong>Jackson</strong><br>Fundador, Fintor</div>
+    </div>
+    <div class="footer"><p class="footer-text">Recibes esto porque te uniste al waitlist de Fintor en <a href="https://getfintor.com" class="footer-link">getfintor.com</a></p></div>` :
+  `
+    <div class="body">
+      <p class="greeting">Hey!</p>
+      <p class="body-text">You just secured your spot on the Fintor waitlist — and that means you'll be one of the first people to get access when we launch.</p>
+      <p class="body-text">Fintor is your AI financial mentor. It learns about you, builds you a personalized financial plan, and coaches you every single day — in English or Spanish.</p>
+      <div class="highlight">
+        💡 <strong>Why Fintor?</strong> Most financial apps are built for people who already know what they're doing. Fintor is built for everyone — including the 42M+ Spanish speakers in the US who've been completely ignored by every other app.
+      </div>
+      <p class="body-text">We'll keep you posted as we get closer to launch. In the meantime, tell a friend — the more the merrier.</p>
+      <div class="divider"></div>
+      <div class="signature">Talk soon,<br><strong>Jackson</strong><br>Founder, Fintor</div>
+    </div>
+    <div class="footer"><p class="footer-text">You're receiving this because you joined the Fintor waitlist at <a href="https://getfintor.com" class="footer-link">getfintor.com</a></p></div>`;
+ 
+  return emailShell(header + body, lang);
+}
+ 
+function drip1Html(lang) {
+  const isEs = lang === 'es';
+  const header = `
+    <div class="header">
+      <div class="logo-row">
+        <div class="logo-icon">📈</div>
+        <span class="logo-text">Fintor</span>
+      </div>
+      <div class="header-title">${isEs ? 'Lo que estamos construyendo para ti 👀' : "Here's what we're building for you 👀"}</div>
+      <div class="header-sub">${isEs ? 'Un vistazo dentro de Fintor antes del lanzamiento.' : 'A sneak peek inside Fintor before launch.'}</div>
+    </div>`;
+ 
+  const body = isEs ? `
+    <div class="body">
+      <p class="greeting">¡Hola!</p>
+      <p class="body-text">Llevas unos días en el waitlist, así que quería darte un vistazo real a lo que Fintor hace.</p>
+      <div class="feature-item"><span class="feature-emoji">📊</span><div class="feature-text"><strong>Plan Financiero Personalizado</strong>Construido por IA según tus ingresos, metas y tolerancia al riesgo. No una plantilla genérica — tu plan real.</div></div>
+      <div class="feature-item"><span class="feature-emoji">🔥</span><div class="feature-text"><strong>Sistema de Racha Diaria</strong>Inicia sesión cada día y construye tu racha. Los buenos hábitos financieros empiezan por aparecer — Fintor lo hace adictivo.</div></div>
+      <div class="feature-item"><span class="feature-emoji">💬</span><div class="feature-text"><strong>Asesor IA, Cuando Quieras</strong>Pregunta cualquier cosa — "¿Debo pagar deudas o invertir?" Respuestas reales basadas en tu situación.</div></div>
+      <div class="feature-item"><span class="feature-emoji">📈</span><div class="feature-text"><strong>Seguimiento de Portafolio</strong>Ve todas tus inversiones en un solo lugar con precios en tiempo real. Acciones, ETFs, cripto — todo.</div></div>
+      <div class="feature-item"><span class="feature-emoji">🇪🇸</span><div class="feature-text"><strong>Soporte Completo en Español</strong>Cada función, cada pantalla — completamente en español. Construimos esto para todos.</div></div>
+      <p class="body-text">Esto es solo el comienzo. Tenemos mucho más planeado y tú serás el primero en verlo.</p>
+      <div class="divider"></div>
+      <div class="signature">Hasta pronto,<br><strong>Jackson</strong><br>Fundador, Fintor</div>
+    </div>
+    <div class="footer"><p class="footer-text">Recibes esto porque te uniste al waitlist de Fintor en <a href="https://getfintor.com" class="footer-link">getfintor.com</a></p></div>` :
+  `
+    <div class="body">
+      <p class="greeting">Hey!</p>
+      <p class="body-text">You've been on the waitlist for a few days, so I wanted to give you a real look at what Fintor actually does.</p>
+      <div class="feature-item"><span class="feature-emoji">📊</span><div class="feature-text"><strong>Personalized Financial Plan</strong>Built by AI based on your income, goals, and risk tolerance. Not a generic template — your actual plan.</div></div>
+      <div class="feature-item"><span class="feature-emoji">🔥</span><div class="feature-text"><strong>Daily Streak System</strong>Log in every day and build your streak. Good financial habits start with showing up — Fintor makes that addictive.</div></div>
+      <div class="feature-item"><span class="feature-emoji">💬</span><div class="feature-text"><strong>AI Advisor, Anytime</strong>Ask anything — "Should I pay off debt or invest?" "How much should I save?" Real answers based on your situation.</div></div>
+      <div class="feature-item"><span class="feature-emoji">📈</span><div class="feature-text"><strong>Portfolio Tracking</strong>See all your investments in one place with real-time prices. Stocks, ETFs, crypto — all of it.</div></div>
+      <div class="feature-item"><span class="feature-emoji">🇪🇸</span><div class="feature-text"><strong>Full Spanish Support</strong>Every feature, every screen — completely in Spanish. We built this for everyone.</div></div>
+      <p class="body-text">This is just the beginning. We have a lot more planned and you'll be the first to see it.</p>
+      <div class="divider"></div>
+      <div class="signature">Talk soon,<br><strong>Jackson</strong><br>Founder, Fintor</div>
+    </div>
+    <div class="footer"><p class="footer-text">You're receiving this because you joined the Fintor waitlist at <a href="https://getfintor.com" class="footer-link">getfintor.com</a></p></div>`;
+ 
+  return emailShell(header + body, lang);
+}
+ 
+function drip2Html(lang) {
+  const isEs = lang === 'es';
+  const header = `
+    <div class="header">
+      <div class="logo-row">
+        <div class="logo-icon">📈</div>
+        <span class="logo-text">Fintor</span>
+      </div>
+      <div class="header-title">${isEs ? 'Estamos en beta — y tú nos estás ayudando a mejorarlo 🛠️' : "We're in beta — and you're helping shape it 🛠️"}</div>
+      <div class="header-sub">${isEs ? 'Una actualización honesta del equipo de Fintor.' : 'An honest update from the Fintor team.'}</div>
+    </div>`;
+ 
+  const body = isEs ? `
+    <div class="body">
+      <p class="greeting">¡Hola!</p>
+      <p class="body-text">Quiero ser honesto contigo — Fintor todavía está en beta. Estamos probando, refinando y asegurándonos de que todo esté perfecto antes de abrir las puertas.</p>
+      <p class="body-text">¿Y sabes qué? Eso es bueno para ti. Significa que cuando tengas acceso, recibirás algo construido con cuidado — no algo apresurado.</p>
+      <div class="highlight">
+        🛠️ <strong>¿Qué significa beta?</strong> Estamos haciendo pruebas finales, corrigiendo detalles y puliendo la experiencia. Como miembro del waitlist, obtendrás acceso anticipado antes del lanzamiento público — y tu retroalimentación moldeará directamente lo que Fintor se convierte.
+      </div>
+      <p class="body-text">Mientras tanto, si tienes preguntas, ideas, o solo quieres saludar — responde a este correo. Leo cada uno.</p>
+      <div class="cta-block">
+        <a href="https://getfintor.com" class="cta-btn">Visita getfintor.com →</a>
+        <p class="cta-sub">Comparte con un amigo que necesite un mentor financiero</p>
+      </div>
+      <div class="divider"></div>
+      <div class="signature">Hasta pronto,<br><strong>Jackson</strong><br>Fundador, Fintor</div>
+    </div>
+    <div class="footer"><p class="footer-text">Recibes esto porque te uniste al waitlist de Fintor en <a href="https://getfintor.com" class="footer-link">getfintor.com</a></p></div>` :
+  `
+    <div class="body">
+      <p class="greeting">Hey!</p>
+      <p class="body-text">I want to be real with you — Fintor is still in beta. We're testing, refining, and making sure everything is exactly right before we open the doors.</p>
+      <p class="body-text">And honestly? That's a good thing for you. It means when you get access, you'll be getting something that's been built carefully — not rushed out the door.</p>
+      <div class="highlight">
+        🛠️ <strong>What beta means:</strong> We're working through final testing, fixing edge cases, and polishing the experience. As a waitlist member, you'll get early access before the public App Store launch — and your feedback will directly shape what Fintor becomes.
+      </div>
+      <p class="body-text">In the meantime, if you have questions, ideas, or just want to say hi — reply to this email. I read every single one.</p>
+      <div class="cta-block">
+        <a href="https://getfintor.com" class="cta-btn">Visit getfintor.com →</a>
+        <p class="cta-sub">Share with a friend who needs a financial mentor</p>
+      </div>
+      <div class="divider"></div>
+      <div class="signature">Talk soon,<br><strong>Jackson</strong><br>Founder, Fintor</div>
+    </div>
+    <div class="footer"><p class="footer-text">You're receiving this because you joined the Fintor waitlist at <a href="https://getfintor.com" class="footer-link">getfintor.com</a></p></div>`;
+ 
+  return emailShell(header + body, lang);
+}
+ 
 // ── CHAT ──
 app.post('/chat', async (req, res) => {
   console.log('Request received');
@@ -47,7 +231,6 @@ app.post('/waitlist', async (req, res) => {
   }
  
   try {
-    // Save to Supabase
     const { error: dbError } = await supabase
       .from('waitlist')
       .insert({ email, language });
@@ -59,33 +242,11 @@ app.post('/waitlist', async (req, res) => {
       throw dbError;
     }
  
-    // Generate welcome email with Claude
-    const aiResponse = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 500,
-        messages: [{
-          role: 'user',
-          content: `Write a short, warm, and exciting welcome email for someone who just joined the Fintor waitlist. Fintor is an AI-powered personal finance app that gives users a personalized financial plan, daily AI coaching, portfolio tracking, and a daily streak system. It works in both English and Spanish. The email should be casual, friendly, and make them feel excited about the launch. It should be from "Jackson at Fintor". Keep it under 150 words. Do not include a subject line. Language: ${language === 'es' ? 'Spanish' : 'English'}.`
-        }]
-      }),
-    });
- 
-    const aiData = await aiResponse.json();
-    const emailBody = aiData.content?.[0]?.text || 'Welcome to Fintor! We\'re excited to have you on the waitlist. We\'ll be in touch soon.\n\n— Jackson at Fintor';
- 
-    // Send welcome email via Resend
     await resend.emails.send({
       from: 'Jackson at Fintor <hello@getfintor.com>',
       to: email,
-      subject: language === 'es' ? '¡Bienvenido a Fintor! 🚀' : 'Welcome to Fintor! 🚀',
-      text: emailBody,
+      subject: language === 'es' ? '¡Bienvenido a Fintor! 🎉' : 'Welcome to Fintor! 🎉',
+      html: welcomeEmailHtml(language),
     });
  
     console.log('Waitlist signup:', email);
@@ -98,81 +259,15 @@ app.post('/waitlist', async (req, res) => {
 });
  
 // ── EMAIL DRIP AGENT ──
-const DRIP_EMAILS = {
+const DRIP_SUBJECTS = {
   en: [
-    {
-      subject: "What Fintor is building for you 👀",
-      body: `Hey!
- 
-Just wanted to give you a quick peek at what's coming when Fintor launches.
- 
-Here's what you'll get on day one:
- 
-📊 A personalized financial plan built by AI — based on your income, goals, and risk tolerance
-🔥 A daily streak system that keeps you building better money habits
-💬 An AI advisor you can ask anything, anytime
-📈 Real-time portfolio tracking across all your investments
- 
-We're putting the finishing touches on everything and you'll be one of the first to get access.
- 
-Stay tuned — it's going to be worth the wait.
- 
-— Jackson at Fintor`
-    },
-    {
-      subject: "Fintor launches soon — here's your reminder 🚀",
-      body: `Hey!
- 
-Just a quick note to let you know we're in the final stretch before Fintor hits the App Store.
- 
-As an early waitlist member, you'll get access before anyone else.
- 
-One thing people keep asking us: "Is this really free?"
- 
-Yes — Fintor is free to start. No credit card, no catch. We believe everyone deserves a financial mentor, not just people who can afford one.
- 
-See you at launch 👋
- 
-— Jackson at Fintor`
-    }
+    "Here's what we're building for you 👀",
+    "We're in beta — and you're helping shape it 🛠️",
   ],
   es: [
-    {
-      subject: "Lo que Fintor está construyendo para ti 👀",
-      body: `¡Hola!
- 
-Solo quería darte un vistazo rápido de lo que viene cuando Fintor lance.
- 
-Esto es lo que tendrás desde el primer día:
- 
-📊 Un plan financiero personalizado creado por IA — basado en tus ingresos, metas y tolerancia al riesgo
-🔥 Un sistema de racha diaria que te ayuda a construir mejores hábitos financieros
-💬 Un asesor de IA al que puedes preguntarle cualquier cosa, en cualquier momento
-📈 Seguimiento de portafolio en tiempo real
- 
-Estamos dando los últimos toques y tú serás uno de los primeros en tener acceso.
- 
-Mantente al tanto — valdrá la pena la espera.
- 
-— Jackson de Fintor`
-    },
-    {
-      subject: "Fintor lanza pronto — tu recordatorio 🚀",
-      body: `¡Hola!
- 
-Solo una nota rápida para avisarte que estamos en la recta final antes de que Fintor llegue al App Store.
- 
-Como miembro anticipado de la lista de espera, tendrás acceso antes que nadie.
- 
-Algo que la gente nos pregunta: "¿Es realmente gratis?"
- 
-Sí — Fintor es gratis para empezar. Sin tarjeta de crédito, sin trampa. Creemos que todos merecen un mentor financiero, no solo quienes pueden pagarlo.
- 
-Nos vemos en el lanzamiento 👋
- 
-— Jackson de Fintor`
-    }
-  ]
+    "Lo que estamos construyendo para ti 👀",
+    "Estamos en beta — y tú nos estás ayudando a mejorarlo 🛠️",
+  ],
 };
  
 // Drip cron — runs every hour
@@ -190,18 +285,20 @@ setInterval(async () => {
     for (const user of users) {
       const lang = user.language === 'es' ? 'es' : 'en';
       const stepIndex = user.drip_step - 1;
-      const email = DRIP_EMAILS[lang][stepIndex];
-      if (!email) continue;
+      const subject = DRIP_SUBJECTS[lang][stepIndex];
+      const html = stepIndex === 0 ? drip1Html(lang) : drip2Html(lang);
+      if (!subject) continue;
  
       await resend.emails.send({
         from: 'Jackson at Fintor <hello@getfintor.com>',
         to: user.email,
-        subject: email.subject,
-        text: email.body,
+        subject,
+        html,
       });
  
       const nextStep = user.drip_step + 1;
       const nextDays = user.drip_step === 1 ? 4 : null;
+ 
       await supabase
         .from('waitlist')
         .update({
