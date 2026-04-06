@@ -2,14 +2,14 @@ const express = require('express');
 const cors = require('cors');
 const { createClient } = require('@supabase/supabase-js');
 const { Resend } = require('resend');
- 
+
 const app = express();
 app.use(cors());
 app.use(express.json());
- 
+
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
 const resend = new Resend(process.env.RESEND_KEY);
- 
+
 // ── EMAIL HELPERS ──
 function emailShell(content, lang) {
   return `<!DOCTYPE html>
@@ -57,7 +57,7 @@ function emailShell(content, lang) {
 </body>
 </html>`;
 }
- 
+
 function welcomeEmailHtml(lang) {
   const isEs = lang === 'es';
   const header = `
@@ -69,7 +69,7 @@ function welcomeEmailHtml(lang) {
       <div class="header-title">${isEs ? '¡Estás en la lista! 🎉' : "You're on the list! 🎉"}</div>
       <div class="header-sub">${isEs ? 'Bienvenido al waitlist de Fintor — llegaste temprano.' : 'Welcome to the Fintor waitlist — you\'re in early.'}</div>
     </div>`;
- 
+
   const body = isEs ? `
     <div class="body">
       <p class="greeting">¡Hola!</p>
@@ -96,10 +96,10 @@ function welcomeEmailHtml(lang) {
       <div class="signature">Talk soon,<br><strong>Jackson</strong><br>Founder, Fintor</div>
     </div>
     <div class="footer"><p class="footer-text">You're receiving this because you joined the Fintor waitlist at <a href="https://getfintor.com" class="footer-link">getfintor.com</a></p></div>`;
- 
+
   return emailShell(header + body, lang);
 }
- 
+
 function drip1Html(lang) {
   const isEs = lang === 'es';
   const header = `
@@ -111,7 +111,7 @@ function drip1Html(lang) {
       <div class="header-title">${isEs ? 'Lo que estamos construyendo para ti 👀' : "Here's what we're building for you 👀"}</div>
       <div class="header-sub">${isEs ? 'Un vistazo dentro de Fintor antes del lanzamiento.' : 'A sneak peek inside Fintor before launch.'}</div>
     </div>`;
- 
+
   const body = isEs ? `
     <div class="body">
       <p class="greeting">¡Hola!</p>
@@ -140,10 +140,10 @@ function drip1Html(lang) {
       <div class="signature">Talk soon,<br><strong>Jackson</strong><br>Founder, Fintor</div>
     </div>
     <div class="footer"><p class="footer-text">You're receiving this because you joined the Fintor waitlist at <a href="https://getfintor.com" class="footer-link">getfintor.com</a></p></div>`;
- 
+
   return emailShell(header + body, lang);
 }
- 
+
 function drip2Html(lang) {
   const isEs = lang === 'es';
   const header = `
@@ -155,7 +155,7 @@ function drip2Html(lang) {
       <div class="header-title">${isEs ? 'Estamos en beta — y tú nos estás ayudando a mejorarlo 🛠️' : "We're in beta — and you're helping shape it 🛠️"}</div>
       <div class="header-sub">${isEs ? 'Una actualización honesta del equipo de Fintor.' : 'An honest update from the Fintor team.'}</div>
     </div>`;
- 
+
   const body = isEs ? `
     <div class="body">
       <p class="greeting">¡Hola!</p>
@@ -190,10 +190,10 @@ function drip2Html(lang) {
       <div class="signature">Talk soon,<br><strong>Jackson</strong><br>Founder, Fintor</div>
     </div>
     <div class="footer"><p class="footer-text">You're receiving this because you joined the Fintor waitlist at <a href="https://getfintor.com" class="footer-link">getfintor.com</a></p></div>`;
- 
+
   return emailShell(header + body, lang);
 }
- 
+
 // ── CHAT ──
 app.post('/chat', async (req, res) => {
   console.log('Request received');
@@ -221,51 +221,60 @@ app.post('/chat', async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
- 
+
 // ── SOCIAL POST GENERATOR ──
 app.post('/social', async (req, res) => {
-  const { lang = 'en', topic = 'mixed' } = req.body;
- 
-  const TOPIC_PROMPTS = {
-    mixed: 'Pick any personal finance topic — budgeting, investing, debt, credit, saving, habits, money mindset, or salary negotiation.',
-    budgeting: 'Focus on budgeting, spending habits, tracking expenses, or the 50/30/20 rule.',
-    investing: 'Focus on investing — index funds, ETFs, compound interest, Roth IRA, 401k, or stock market basics.',
-    debt: 'Focus on debt — student loans, credit card debt, debt avalanche/snowball methods, or interest rates.',
-    habits: 'Focus on daily financial habits, building wealth through consistency, automating savings, or the psychology of money.',
-    myths: 'Debunk a common money myth or misconception that holds people back financially.',
-    salary: 'Focus on career, salary negotiation, income growth, side hustles, or maximizing earning potential.',
-    credit: 'Focus on credit scores, credit cards, building credit, or how credit affects financial opportunities.',
-  };
- 
+  const { lang = 'en', topic = 'mixed', mode = 'marketing' } = req.body;
   const isEs = lang === 'es';
-  const topicGuide = TOPIC_PROMPTS[topic] || TOPIC_PROMPTS.mixed;
- 
-  const prompt = `You are a social media manager for Fintor, an AI-powered personal finance app for millennials and Gen Z. ${isEs ? 'You are writing for the Spanish-language account targeting US Hispanic audiences and Latin America.' : 'You are writing for the English-language account.'}
- 
-Generate 5 Twitter/X posts for @${isEs ? 'fintor_es' : 'fintorapp'}.
- 
-Topic focus: ${topicGuide}
- 
+  const handle = isEs ? '@fintor_es' : '@fintorapp';
+
+  const STRATEGY_PROMPTS = {
+    mixed: `Generate a balanced mix of all 7 post types: feature (spotlight a Fintor feature), cta (drive signups to getfintor.com), story (relatable user scenario), compare (subtle jab at Monarch Money $14.99/mo or Rocket Money), spanish (highlight Fintor's unique Spanish support), bts (behind-the-scenes builder content), tip (pure finance value). Use exactly this distribution: 1 feature, 1 cta, 1 story, 1 compare, 1 tip.`,
+    feature: `Generate 5 posts spotlighting Fintor features. Features to highlight: AI Financial Advisor (personalized advice), AI-Built 7-section financial plan, Daily Streak system (builds financial habits like Duolingo), Money Score (financial health score out of 100), Live Portfolio Tracking with real-time prices, Full Spanish support (the ONLY finance app in Spanish). Each post should make the feature feel exciting and tangible.`,
+    cta: `Generate 5 posts designed to drive signups to the Fintor waitlist at getfintor.com. Make them urgent but not pushy. Angles: early access exclusivity, free vs paid competitors, being first, Spanish speakers finally have an app, building wealth starts now. Every post must naturally include getfintor.com.`,
+    compare: `Generate 5 posts that subtly position Fintor against competitors. Facts to use: Monarch Money costs $14.99/mo and has NO Spanish support. Rocket Money has no AI advisor. Origin costs $12.99/mo. No competitor has a daily streak system. No competitor has native Spanish. Fintor is FREE to start. Posts should be confident and factual, NOT mean-spirited. Let the facts do the talking.`,
+    story: `Generate 5 posts that tell relatable user stories showing Fintor solving real problems. Stories: college student who didn't know their credit score, first-gen immigrant managing money in a new country, person who had no idea where their paycheck went, someone who finally started investing at 25 after using Fintor, a bilingual family finally finding a finance app in Spanish. Make them feel real and specific.`,
+    bts: `Generate 5 behind-the-scenes builder posts from the perspective of Jackson, the 20-year-old founder building Fintor as a UT Austin student. Themes: shipping features late at night, getting first beta testers, why he built it (no finance apps in Spanish), the journey from idea to app, learning to code while in school. Honest, raw, and relatable — the kind of content that makes people root for an underdog.`,
+    spanish: `Generate 5 posts highlighting that Fintor is the ONLY AI finance app built natively in both English and Spanish. Angle: 42M+ Spanish speakers in the US are ignored by every finance app. Fintor was built for them. Post in ${isEs ? 'Spanish' : 'English'} but reference the Spanish community directly. This is Fintor's biggest competitive advantage — lean into it hard.`,
+  };
+
+  const strategyGuide = STRATEGY_PROMPTS[topic] || STRATEGY_PROMPTS.mixed;
+
+  const prompt = `You are the marketing brain behind Fintor — an AI-powered personal finance app built by a 20-year-old UT Austin student. You've studied how Monarch Money, Rocket Money, and Origin Financial market themselves on Twitter/X and you're writing posts that are MORE engaging, more personal, and more targeted.
+
+Fintor's key facts:
+- Free to start (competitors charge $8-15/mo)
+- AI Financial Advisor that gives personalized advice
+- AI-Built 7-section financial plan
+- Daily streak system (like Duolingo but for money)
+- Money Score out of 100
+- Live portfolio tracking
+- THE ONLY finance app built natively in English AND Spanish
+- Built by a college student — relatable, scrappy, real
+- Waitlist at getfintor.com
+
+You are writing for ${handle} in ${isEs ? 'Spanish (natural, conversational — not formal or corporate)' : 'English'}.
+
+Strategy: ${strategyGuide}
+
 Rules:
-- Each post must be under 280 characters
-- Write in ${isEs ? 'Spanish (natural, conversational, not overly formal)' : 'English'}
-- Tone: smart, direct, like a knowledgeable friend — not corporate
-- Vary the format: use stats, questions, hot takes, tips, or myth-busting
-- Some posts can end with a relevant emoji or two (don't overdo it)
-- Do NOT use hashtags
-- Do NOT mention specific stock tickers or give investment advice
-- Do NOT mention Fintor in every post — max 1 out of 5 can mention the app
-- Make each post feel genuinely useful and shareable
- 
-Return ONLY a JSON array with this exact structure, no other text:
+- Each post MUST be under 280 characters (hard limit)
+- Tone: confident, direct, like a smart friend — never corporate or salesy
+- Max 1-2 emojis per post, used purposefully
+- NO hashtags
+- NO specific stock tickers
+- Posts should make people want to follow, share, or click getfintor.com
+- Be specific — vague posts get ignored
+
+Return ONLY a JSON array, no markdown, no extra text:
 [
-  {"category": "tip|stat|habit|myth|hype", "text": "post text here"},
-  {"category": "tip|stat|habit|myth|hype", "text": "post text here"},
-  {"category": "tip|stat|habit|myth|hype", "text": "post text here"},
-  {"category": "tip|stat|habit|myth|hype", "text": "post text here"},
-  {"category": "tip|stat|habit|myth|hype", "text": "post text here"}
+  {"type": "feature|cta|story|compare|spanish|bts|tip", "text": "post text here"},
+  {"type": "feature|cta|story|compare|spanish|bts|tip", "text": "post text here"},
+  {"type": "feature|cta|story|compare|spanish|bts|tip", "text": "post text here"},
+  {"type": "feature|cta|story|compare|spanish|bts|tip", "text": "post text here"},
+  {"type": "feature|cta|story|compare|spanish|bts|tip", "text": "post text here"}
 ]`;
- 
+
   try {
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -276,11 +285,11 @@ Return ONLY a JSON array with this exact structure, no other text:
       },
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514',
-        max_tokens: 1000,
+        max_tokens: 1200,
         messages: [{ role: 'user', content: prompt }],
       }),
     });
- 
+
     const data = await response.json();
     const text = data.content?.[0]?.text || '[]';
     const clean = text.replace(/```json|```/g, '').trim();
@@ -291,43 +300,43 @@ Return ONLY a JSON array with this exact structure, no other text:
     res.status(500).json({ error: e.message });
   }
 });
- 
+
 // ── WAITLIST ──
 app.post('/waitlist', async (req, res) => {
   const { email, language = 'en' } = req.body;
- 
+
   if (!email || !email.includes('@')) {
     return res.status(400).json({ error: 'Invalid email' });
   }
- 
+
   try {
     const { error: dbError } = await supabase
       .from('waitlist')
       .insert({ email, language });
- 
+
     if (dbError) {
       if (dbError.code === '23505') {
         return res.status(409).json({ error: 'Already on the waitlist' });
       }
       throw dbError;
     }
- 
+
     await resend.emails.send({
       from: 'Jackson at Fintor <hello@getfintor.com>',
       to: email,
       subject: language === 'es' ? '¡Bienvenido a Fintor! 🎉' : 'Welcome to Fintor! 🎉',
       html: welcomeEmailHtml(language),
     });
- 
+
     console.log('Waitlist signup:', email);
     res.json({ success: true });
- 
+
   } catch (e) {
     console.log('Waitlist error:', e.message);
     res.status(500).json({ error: e.message });
   }
 });
- 
+
 // ── EMAIL DRIP AGENT ──
 const DRIP_SUBJECTS = {
   en: [
@@ -339,7 +348,7 @@ const DRIP_SUBJECTS = {
     "Estamos en beta — y tú nos estás ayudando a mejorarlo 🛠️",
   ],
 };
- 
+
 setInterval(async () => {
   try {
     const now = new Date().toISOString();
@@ -348,26 +357,26 @@ setInterval(async () => {
       .select('*')
       .lte('next_drip_at', now)
       .lte('drip_step', 2);
- 
+
     if (error || !users?.length) return;
- 
+
     for (const user of users) {
       const lang = user.language === 'es' ? 'es' : 'en';
       const stepIndex = user.drip_step - 1;
       const subject = DRIP_SUBJECTS[lang][stepIndex];
       const html = stepIndex === 0 ? drip1Html(lang) : drip2Html(lang);
       if (!subject) continue;
- 
+
       await resend.emails.send({
         from: 'Jackson at Fintor <hello@getfintor.com>',
         to: user.email,
         subject,
         html,
       });
- 
+
       const nextStep = user.drip_step + 1;
       const nextDays = user.drip_step === 1 ? 4 : null;
- 
+
       await supabase
         .from('waitlist')
         .update({
@@ -377,16 +386,15 @@ setInterval(async () => {
             : null,
         })
         .eq('id', user.id);
- 
+
       console.log(`Drip email ${user.drip_step} sent to ${user.email}`);
     }
   } catch (e) {
     console.log('Drip agent error:', e.message);
   }
 }, 60 * 60 * 1000);
- 
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Fintor server running on port ${PORT}`);
 });
- 
