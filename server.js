@@ -222,6 +222,76 @@ app.post('/chat', async (req, res) => {
   }
 });
  
+// ── SOCIAL POST GENERATOR ──
+app.post('/social', async (req, res) => {
+  const { lang = 'en', topic = 'mixed' } = req.body;
+ 
+  const TOPIC_PROMPTS = {
+    mixed: 'Pick any personal finance topic — budgeting, investing, debt, credit, saving, habits, money mindset, or salary negotiation.',
+    budgeting: 'Focus on budgeting, spending habits, tracking expenses, or the 50/30/20 rule.',
+    investing: 'Focus on investing — index funds, ETFs, compound interest, Roth IRA, 401k, or stock market basics.',
+    debt: 'Focus on debt — student loans, credit card debt, debt avalanche/snowball methods, or interest rates.',
+    habits: 'Focus on daily financial habits, building wealth through consistency, automating savings, or the psychology of money.',
+    myths: 'Debunk a common money myth or misconception that holds people back financially.',
+    salary: 'Focus on career, salary negotiation, income growth, side hustles, or maximizing earning potential.',
+    credit: 'Focus on credit scores, credit cards, building credit, or how credit affects financial opportunities.',
+  };
+ 
+  const isEs = lang === 'es';
+  const topicGuide = TOPIC_PROMPTS[topic] || TOPIC_PROMPTS.mixed;
+ 
+  const prompt = `You are a social media manager for Fintor, an AI-powered personal finance app for millennials and Gen Z. ${isEs ? 'You are writing for the Spanish-language account targeting US Hispanic audiences and Latin America.' : 'You are writing for the English-language account.'}
+ 
+Generate 5 Twitter/X posts for @${isEs ? 'fintor_es' : 'fintorapp'}.
+ 
+Topic focus: ${topicGuide}
+ 
+Rules:
+- Each post must be under 280 characters
+- Write in ${isEs ? 'Spanish (natural, conversational, not overly formal)' : 'English'}
+- Tone: smart, direct, like a knowledgeable friend — not corporate
+- Vary the format: use stats, questions, hot takes, tips, or myth-busting
+- Some posts can end with a relevant emoji or two (don't overdo it)
+- Do NOT use hashtags
+- Do NOT mention specific stock tickers or give investment advice
+- Do NOT mention Fintor in every post — max 1 out of 5 can mention the app
+- Make each post feel genuinely useful and shareable
+ 
+Return ONLY a JSON array with this exact structure, no other text:
+[
+  {"category": "tip|stat|habit|myth|hype", "text": "post text here"},
+  {"category": "tip|stat|habit|myth|hype", "text": "post text here"},
+  {"category": "tip|stat|habit|myth|hype", "text": "post text here"},
+  {"category": "tip|stat|habit|myth|hype", "text": "post text here"},
+  {"category": "tip|stat|habit|myth|hype", "text": "post text here"}
+]`;
+ 
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': process.env.ANTHROPIC_KEY,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    });
+ 
+    const data = await response.json();
+    const text = data.content?.[0]?.text || '[]';
+    const clean = text.replace(/```json|```/g, '').trim();
+    const posts = JSON.parse(clean);
+    res.json({ posts });
+  } catch (e) {
+    console.log('Social error:', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+ 
 // ── WAITLIST ──
 app.post('/waitlist', async (req, res) => {
   const { email, language = 'en' } = req.body;
@@ -270,7 +340,6 @@ const DRIP_SUBJECTS = {
   ],
 };
  
-// Drip cron — runs every hour
 setInterval(async () => {
   try {
     const now = new Date().toISOString();
@@ -320,3 +389,4 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Fintor server running on port ${PORT}`);
 });
+ 
