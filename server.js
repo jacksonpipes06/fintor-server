@@ -393,7 +393,42 @@ setInterval(async () => {
     console.log('Drip agent error:', e.message);
   }
 }, 60 * 60 * 1000);
+// ── SEND WELCOME (for missed signups) ──
+app.post('/send-welcome', async (req, res) => {
+  const { email, language = 'en' } = req.body;
+  if (!email) return res.status(400).json({ error: 'Email required' });
 
+  try {
+    const aiResponse = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': process.env.ANTHROPIC_KEY,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 500,
+        messages: [{ role: 'user', content: `Write a short, warm, and exciting welcome email for someone who just joined the Fintor waitlist. Fintor is an AI-powered personal finance app that gives users a personalized financial plan, daily AI coaching, portfolio tracking, and a daily streak system. It works in both English and Spanish. The email should be casual, friendly, and make them feel excited about the launch. It should be from "Jackson at Fintor". Keep it under 150 words. Do not include a subject line. Language: ${language === 'es' ? 'Spanish' : 'English'}.` }]
+      }),
+    });
+    const aiData = await aiResponse.json();
+    const emailBody = aiData.content?.[0]?.text || 'Welcome to Fintor! We\'re excited to have you on the waitlist.\n\n— Jackson at Fintor';
+
+    await resend.emails.send({
+      from: 'Jackson at Fintor <hello@getfintor.com>',
+      to: email,
+      subject: language === 'es' ? '¡Bienvenido a Fintor! 🚀' : 'Welcome to Fintor! 🚀',
+      text: emailBody,
+    });
+
+    console.log('Manual welcome sent to:', email);
+    res.json({ success: true });
+  } catch (e) {
+    console.log('Send welcome error:', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Fintor server running on port ${PORT}`);
