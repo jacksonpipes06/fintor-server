@@ -10,6 +10,8 @@ app.use(express.json());
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
 const resend = new Resend(process.env.RESEND_KEY);
 
+const FINTOR_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6';
+
 // ── EMAIL HELPERS ──
 function emailShell(content, lang) {
   return `<!DOCTYPE html>
@@ -206,7 +208,7 @@ app.post('/chat', async (req, res) => {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
+        model: FINTOR_MODEL,
         max_tokens: 2000,
         system: req.body.system,
         messages: req.body.messages,
@@ -284,7 +286,7 @@ Return ONLY a JSON array, no markdown, no extra text:
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
+        model: FINTOR_MODEL,
         max_tokens: 1200,
         messages: [{ role: 'user', content: prompt }],
       }),
@@ -407,7 +409,7 @@ app.post('/send-welcome', async (req, res) => {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
+        model: FINTOR_MODEL,
         max_tokens: 500,
         messages: [{ role: 'user', content: `Write a short, warm, and exciting welcome email for someone who just joined the Fintor waitlist. Fintor is an AI-powered personal finance app that gives users a personalized financial plan, daily AI coaching, portfolio tracking, and a daily streak system. It works in both English and Spanish. The email should be casual, friendly, and make them feel excited about the launch. It should be from "Jackson at Fintor". Keep it under 150 words. Do not include a subject line. Language: ${language === 'es' ? 'Spanish' : 'English'}.` }]
       }),
